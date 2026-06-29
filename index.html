@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07101a">
+<meta name="description" content="Game manajemen sawah berbasis data cuaca nyata, E-RDKK per kecamatan, quest, achievement, multi-musim. Untuk petani & PPL Sulawesi Selatan.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Petani Jagoan">
+<title>🌾 Petani Jagoan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%2307101a'/><text y='140' x='16' font-size='140'>🌾</text></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --sky:#07101a;--gold:#e8a020;--green:#2fa854;--red:#d63e3e;
+  --blue:#2a78d6;--amber:#d4930a;--cyan:#00bcd4;--purple:#8b5cf6;
+  --card:rgba(255,255,255,0.055);--brd:rgba(255,255,255,0.10);
+  --text:#ecead6;--muted:#6e82a0;--r:10px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--sky);color:var(--text);min-height:100dvh;overflow-x:hidden;padding-top:var(--safe-top);padding-bottom:var(--safe-bot)}
+.bg{position:fixed;inset:0;z-index:0;background:linear-gradient(155deg,#050c14,#081520 55%,#060f08)}
+.z1{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
+.scr{display:none;flex-direction:column;min-height:100dvh}.scr.on{display:flex}
+
+/* ── TOPBAR ── */
+.topbar{background:rgba(3,8,18,.95);border-bottom:1px solid var(--brd);padding:9px 12px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(10px);position:sticky;top:0;z-index:50}
+.tbl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.4px}
+.bg-gold{background:rgba(232,160,32,.14);color:var(--gold)}
+.bg-green{background:rgba(47,168,84,.14);color:var(--green)}
+.bg-blue{background:rgba(42,120,214,.14);color:#64b5f6}
+.bg-purple{background:rgba(139,92,246,.14);color:#c4b5fd}
+.bg-red{background:rgba(214,62,62,.14);color:#fca5a5}
+.sc{display:flex;align-items:center;gap:4px;background:rgba(47,168,84,.12);border:1px solid rgba(47,168,84,.2);border-radius:20px;padding:3px 9px;font-size:11px;color:var(--green);font-weight:700;white-space:nowrap}
+
+/* ── TABS ── */
+.tab-bar{display:flex;background:rgba(0,0,0,.3);border-bottom:1px solid var(--brd)}
+.tab{flex:1;padding:9px 4px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.3px}
+.tab.on{color:var(--gold);border-bottom-color:var(--gold)}
+.tab-content{display:none;flex:1;flex-direction:column;overflow-y:auto}
+.tab-content.on{display:flex}
+
+/* ── LAYOUT ── */
+.bp{padding:11px 12px;display:flex;flex-direction:column;gap:9px}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:10px 12px}
+.card-t{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat{background:rgba(0,0,0,.25);border-radius:8px;padding:8px 4px;text-align:center}
+.sv{font-size:14px;font-weight:700;display:block}
+.sl{font-size:9px;color:var(--muted);display:block;margin-top:1px}
+
+/* ── BUTTONS ── */
+.btn{border:none;border-radius:var(--r);font-family:inherit;font-weight:700;cursor:pointer;font-size:12px;padding:9px 13px;transition:all .15s}
+.btn:active{transform:scale(.97)}
+.btn-prime{background:var(--gold);color:#1a0800}
+.btn-ghost{background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--brd)}
+.btn-green{background:rgba(47,168,84,.15);color:var(--green);border:1px solid rgba(47,168,84,.25)}
+.btn-red{background:rgba(214,62,62,.12);color:#fca5a5;border:1px solid rgba(214,62,62,.22)}
+.btn-purple{background:rgba(139,92,246,.13);color:#c4b5fd;border:1px solid rgba(139,92,246,.25)}
+.btn:disabled{opacity:.28;cursor:not-allowed}
+.btn-full{width:100%;display:block;margin-bottom:6px}
+.btn-row{display:flex;gap:7px}
+
+/* ── PWA INSTALL BANNER ── */
+.install-banner{
+  background:linear-gradient(135deg,rgba(47,168,84,.12),rgba(232,160,32,.08));
+  border:1px solid rgba(47,168,84,.25);
+  border-radius:13px;padding:12px 14px;
+  display:none;align-items:center;gap:12px;margin-bottom:4px;
+}
+.install-banner.show{display:flex}
+.ib-icon{font-size:28px;flex-shrink:0}
+.ib-text{flex:1}
+.ib-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.ib-sub{font-size:11px;color:var(--muted);line-height:1.4}
+.ib-btn{background:var(--gold);color:#1a0800;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;font-family:inherit}
+
+/* ── OFFLINE BANNER ── */
+.offline-bar{
+  background:rgba(214,62,62,.12);border-bottom:1px solid rgba(214,62,62,.25);
+  padding:7px 12px;font-size:11px;color:#fca5a5;display:none;
+  align-items:center;gap:7px;text-align:center;justify-content:center;
+}
+.offline-bar.show{display:flex}
+
+/* ── NOTIFICATION PANEL ── */
+.notif-panel{background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:var(--r);padding:10px 12px}
+.np-t{font-size:10px;font-weight:700;color:#c4b5fd;letter-spacing:.8px;margin-bottom:8px}
+.notif-item{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.notif-item:last-child{border-bottom:none}
+.ni-ico{font-size:18px;flex-shrink:0;margin-top:1px}
+.ni-body{flex:1}
+.ni-title{font-size:12px;font-weight:600;margin-bottom:1px}
+.ni-when{font-size:10px;color:var(--muted)}
+.ni-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;flex-shrink:0}
+.nb-urgent{background:rgba(214,62,62,.15);color:#fca5a5}
+.nb-soon{background:rgba(212,147,10,.12);color:#fbbf24}
+.nb-ok{background:rgba(47,168,84,.12);color:#86efac}
+.nb-done{background:rgba(255,255,255,.07);color:var(--muted)}
+
+/* ── MAP ── */
+.map-wrap{flex:1;min-height:300px;position:relative}
+#map{height:100%;width:100%;min-height:300px}
+.map-ctrl{padding:10px 12px;background:rgba(3,8,18,.92);border-top:1px solid var(--brd)}
+.map-hint{font-size:11px;color:var(--muted);margin-bottom:7px;line-height:1.5}
+.map-hint b{color:var(--text)}
+.pill{display:none;border-radius:9px;padding:9px 12px;margin-bottom:8px}
+.pill.show{display:block}
+.pill-green{background:rgba(47,168,84,.07);border:1px solid rgba(47,168,84,.22)}
+.pill-gold{background:rgba(232,160,32,.07);border:1px solid rgba(232,160,32,.22)}
+.gps-bar{display:none;align-items:center;gap:7px;background:rgba(0,188,212,.08);border:1px solid rgba(0,188,212,.2);border-radius:var(--r);padding:7px 10px;font-size:11px;color:var(--cyan);margin-bottom:7px}
+.gps-bar.on{display:flex}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3;transform:scale(1.4)}}
+
+/* ── GAME ── */
+.game-body{flex:1;display:flex;flex-direction:column;gap:9px;padding:11px 12px;overflow-y:auto}
+.field-card{background:rgba(6,20,6,.8);border:1px solid rgba(47,168,84,.2);border-radius:13px;overflow:hidden}
+.field-thumb{height:88px;position:relative;overflow:hidden;background:#060e06}
+#mapThumb{height:88px;width:100%;pointer-events:none}
+.fov{position:absolute;inset:0;background:rgba(0,0,0,.4);display:flex;flex-direction:column;justify-content:flex-end;padding:6px 10px}
+.fov-p{font-size:13px;font-weight:700}
+.fov-m{font-size:10px;color:rgba(255,255,255,.5);margin-top:1px}
+.prog-row{padding:8px 11px 10px;display:flex;align-items:center;gap:8px}
+.prog-w{flex:1}
+.prog-l{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:3px}
+.prog-bar{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width .5s}
+.prog-pct{font-size:12px;font-weight:700;min-width:28px;text-align:right}
+.sec{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:10px 12px}
+.sec-t{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:7px}
+.wg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.ws{background:rgba(0,0,0,.2);border-radius:7px;padding:6px 3px;text-align:center}
+.wv{font-size:13px;font-weight:700;display:block}
+.wl{font-size:9px;color:var(--muted);display:block;margin-top:1px}
+.al{padding:6px 9px;border-radius:7px;font-size:11px;display:flex;align-items:flex-start;gap:6px;margin-top:6px;line-height:1.4}
+.al-ok{background:rgba(47,168,84,.08);border:1px solid rgba(47,168,84,.18);color:#86efac}
+.al-w{background:rgba(212,147,10,.1);border:1px solid rgba(212,147,10,.25);color:#fbbf24}
+.al-d{background:rgba(214,62,62,.1);border:1px solid rgba(214,62,62,.25);color:#fca5a5}
+.ek{background:rgba(232,160,32,.05);border:1px solid rgba(232,160,32,.18);border-radius:var(--r);padding:9px 11px}
+.ek-t{font-size:10px;font-weight:700;color:var(--gold);letter-spacing:.8px;margin-bottom:6px}
+.ag{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.ab{background:rgba(0,0,0,.25);border:1px solid var(--brd);border-radius:9px;padding:9px 8px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;transition:all .15s}
+.ab:hover:not(:disabled){background:rgba(255,255,255,.06)}
+.ab:disabled{opacity:.25;cursor:not-allowed}
+.ab:active:not(:disabled){transform:scale(.97)}
+.ab.hl{border-color:var(--gold);background:rgba(232,160,32,.06)}
+.ab.rare{border-color:var(--purple);background:rgba(139,92,246,.06)}
+.ab-i{font-size:16px;display:block;margin-bottom:3px}
+.ab-n{font-size:12px;font-weight:600;display:block;margin-bottom:1px}
+.ab-s{font-size:10px;color:var(--muted)}
+.ab-c{font-size:10px;color:var(--amber);margin-top:3px;font-weight:600}
+.fb{background:rgba(47,168,84,.07);border:1px solid rgba(47,168,84,.2);border-radius:9px;padding:9px 11px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;transition:all .15s;grid-column:1/-1}
+.fb:hover{background:rgba(47,168,84,.12)}
+.fb:active{transform:scale(.98)}
+.fb-t{font-size:12px;font-weight:600;margin-bottom:4px}
+.fb-d{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.fd{font-size:10px;font-weight:700;background:rgba(232,160,32,.12);color:var(--gold);padding:2px 7px;border-radius:5px}
+.fb-s{font-size:10px;color:var(--muted)}
+.fb-c{font-size:10px;color:var(--amber);margin-top:3px;font-weight:600}
+.skip-btn{background:rgba(255,255,255,.03);border:1px solid var(--brd);border-radius:var(--r);padding:7px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;width:100%;transition:all .15s}
+.skip-btn:hover{color:var(--text)}
+
+/* ── QUEST ── */
+.quest-panel{background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:var(--r);padding:9px 11px}
+.qp-t{font-size:10px;font-weight:700;color:#c4b5fd;letter-spacing:.8px;margin-bottom:7px}
+.qi{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.qi:last-child{border-bottom:none}
+.qi-i{font-size:16px;flex-shrink:0;width:24px;text-align:center}
+.qi-b{flex:1}
+.qi-n{font-size:11px;font-weight:600;display:block;margin-bottom:2px}
+.qi-d{font-size:10px;color:var(--muted)}
+.qi-p{font-size:10px;font-weight:700;color:var(--gold);flex-shrink:0}
+.qi-bw{width:56px;flex-shrink:0}
+.qi-bar{height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-top:3px}
+.qi-fill{height:100%;border-radius:2px;background:var(--purple);transition:width .4s}
+
+/* ── ACHIEVEMENT ── */
+.ach-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ach-c{background:rgba(0,0,0,.3);border:1px solid var(--brd);border-radius:11px;padding:10px 8px;text-align:center;transition:all .2s}
+.ach-c.un{border-color:rgba(139,92,246,.4);background:rgba(139,92,246,.08)}
+.ach-c.gd{border-color:rgba(232,160,32,.4);background:rgba(232,160,32,.06)}
+.ach-i{font-size:26px;display:block;margin-bottom:5px;filter:grayscale(1) opacity(.3)}
+.ach-c.un .ach-i,.ach-c.gd .ach-i{filter:none}
+.ach-nm{font-size:10px;font-weight:700;color:var(--muted);line-height:1.3}
+.ach-c.un .ach-nm,.ach-c.gd .ach-nm{color:var(--text)}
+.ach-pts{font-size:9px;color:var(--purple);margin-top:3px;font-weight:700}
+.ach-c.gd .ach-pts{color:var(--gold)}
+
+/* ── RARE VARS ── */
+.rare-panel{background:rgba(139,92,246,.06);border:1px solid rgba(139,92,246,.2);border-radius:var(--r);padding:10px 12px}
+.rp-t{font-size:10px;font-weight:700;color:#c4b5fd;letter-spacing:.8px;margin-bottom:8px}
+.rare-c{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.rare-c:last-child{border-bottom:none}
+.rc-i{font-size:22px;width:32px;text-align:center;flex-shrink:0}
+.rc-b{flex:1}
+.rc-n{font-size:12px;font-weight:700;color:var(--purple)}
+.rc-n.open{color:#c4b5fd}
+.rc-m{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* ── ACHIEVEMENT POPUP ── */
+.ach-pop{
+  position:fixed;top:calc(var(--safe-top) + 64px);right:12px;z-index:500;
+  background:#12082a;border:2px solid var(--purple);
+  border-radius:14px;padding:14px 16px;max-width:230px;
+  animation:popIn .4s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 8px 32px rgba(139,92,246,.4);display:none;
+}
+@keyframes popIn{from{opacity:0;transform:translateY(-20px) scale(.8)}to{opacity:1;transform:none}}
+.ap-i{font-size:34px;text-align:center;display:block;margin-bottom:8px}
+.ap-t{font-size:12px;font-weight:700;color:#c4b5fd;margin-bottom:2px}
+.ap-r{font-size:11px;color:var(--gold);margin-top:5px;font-weight:600}
+
+/* ── MODAL ── */
+.modal-wrap{min-height:100dvh;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}
+.msheet{background:#060f06;border:1px solid var(--brd);border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:480px;max-height:80dvh;overflow-y:auto}
+.m-t{font-size:16px;font-weight:700;margin-bottom:3px}
+.m-s{font-size:11px;color:var(--muted);margin-bottom:11px}
+.m-opts{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.m-opt{background:rgba(255,255,255,.04);border:1px solid var(--brd);border-radius:9px;padding:10px 12px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;display:flex;align-items:flex-start;gap:9px;transition:all .15s}
+.m-opt:hover{background:rgba(255,255,255,.07)}
+.m-opt.rare-opt{border-color:rgba(139,92,246,.35);background:rgba(139,92,246,.07)}
+.mo-i{font-size:18px;flex-shrink:0;margin-top:1px}
+.mo-b{flex:1}
+.mo-n{font-size:13px;font-weight:600;display:block;margin-bottom:2px}
+.mo-d{font-size:11px;color:var(--muted)}
+.mo-sc{font-size:11px;font-weight:700;color:var(--gold);display:block;margin-top:2px}
+.mo-rare{font-size:10px;color:#c4b5fd;font-weight:700}
+.m-cancel{background:transparent;border:1px solid var(--brd);color:var(--muted);padding:8px;border-radius:9px;font-family:inherit;font-size:12px;cursor:pointer;width:100%}
+
+/* ── OPT ── */
+.opt-wrap{min-height:100dvh;background:rgba(18,2,2,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+.opt-card{background:#120404;border:2px solid var(--red);border-radius:13px;padding:18px;max-width:330px;width:100%}
+.oi{font-size:36px;text-align:center;display:block;margin-bottom:7px}
+.ot{font-size:15px;font-weight:700;color:#ff7070;margin-bottom:2px}
+.os{font-size:10px;color:var(--muted);margin-bottom:8px}
+.od{font-size:12px;line-height:1.6;margin-bottom:11px}
+.oc-list{display:flex;flex-direction:column;gap:6px}
+.oc{background:rgba(255,255,255,.04);border:1px solid var(--brd);border-radius:8px;padding:9px 11px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;transition:all .15s}
+.oc:hover{background:rgba(255,255,255,.08)}
+.oc-n{font-size:12px;font-weight:600;display:block;margin-bottom:2px}
+.oc-m{font-size:10px;color:var(--muted)}
+.oc-e{font-size:10px;font-weight:700;display:block;margin-top:2px}
+
+/* ── RESULT ── */
+.res-body{padding:14px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow-y:auto;min-height:calc(100dvh - 48px)}
+.grade-ring{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;margin:12px auto 8px;border:4px solid}
+.r-title{font-size:18px;font-weight:700;margin-bottom:2px}
+.r-sub{font-size:11px;color:var(--muted);margin-bottom:12px}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:300px;margin-bottom:10px}
+.rs{background:var(--card);border:1px solid var(--brd);border-radius:9px;padding:9px}
+.rsv{font-size:15px;font-weight:700;display:block;margin-bottom:1px}
+.rsl{font-size:10px;color:var(--muted)}
+.log{width:100%;max-width:300px;text-align:left;background:var(--card);border:1px solid var(--brd);border-radius:9px;padding:10px;margin-bottom:9px}
+.log-t{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:6px}
+.log-r{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.log-r:last-child{border-bottom:none}
+.lp{color:var(--green);font-weight:700}
+.ln{color:var(--red);font-weight:700}
+
+/* ── TOAST ── */
+.toast{position:fixed;top:calc(var(--safe-top) + 58px);left:50%;transform:translateX(-50%);background:#081508;border:1px solid var(--green);border-radius:9px;padding:7px 13px;font-size:12px;font-weight:600;z-index:9998;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1}
+.lo-ov{position:fixed;inset:0;z-index:200;background:rgba(4,8,18,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px}
+.lo-spin{font-size:30px;animation:rot 1.2s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.lo-txt{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="toast" id="toast"></div>
+<div class="ach-pop" id="achPop"></div>
+<div class="lo-ov" id="loOv"><div class="lo-spin">🌾</div><div class="lo-txt" id="loTxt">Memuat...</div></div>
+
+<!-- OFFLINE BAR -->
+<div class="offline-bar" id="offlineBar">
+  📵 Mode Offline — Data cuaca menggunakan cache terakhir. Semua fitur utama tetap berfungsi.
+</div>
+
+<!-- ══ PETA ══ -->
+<div class="scr z1" id="sMap">
+  <div class="topbar">
+    <div class="tbl"><span class="badge bg-gold">🌾 Petani Jagoan</span><span class="badge bg-blue">Pemetaan Sawah</span></div>
+    <button class="btn btn-ghost" style="font-size:11px;padding:4px 9px" onclick="show('sHub')">← Hub</button>
+  </div>
+  <div class="map-wrap"><div id="map"></div></div>
+  <div class="map-ctrl">
+    <div class="gps-bar" id="gpsBar"><div class="pulse"></div><span id="gpsTxt">GPS aktif...</span></div>
+    <div class="pill pill-green" id="rpill">
+      <div style="font-size:20px;font-weight:700;color:var(--green)" id="luasD">— Ha</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px" id="luasM"></div>
+      <div style="font-size:11px;color:#64b5f6;margin-top:3px;font-weight:600" id="locD">📍 Mendeteksi...</div>
+    </div>
+    <div class="pill pill-gold" id="epill">
+      <div style="font-size:10px;font-weight:700;color:var(--gold);letter-spacing:.7px;margin-bottom:5px">📦 E-RDKK KECAMATAN</div>
+      <div style="display:flex;gap:7px">
+        <div class="stat" style="flex:1"><span class="sv" style="color:#64b5f6" id="ekU">—</span><span class="sl">Urea/ha</span></div>
+        <div class="stat" style="flex:1"><span class="sv" style="color:#ce93d8" id="ekN">—</span><span class="sl">NPK/ha</span></div>
+        <div class="stat" style="flex:1"><span class="sv" style="color:#86efac" id="ekO">—</span><span class="sl">Organik/ha</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:5px" id="ekNote"></div>
+    </div>
+    <p class="map-hint"><b>Gambar batas sawah:</b> klik ikon poligon toolbar kiri peta → klik titik batas → tutup di titik awal. E-RDKK kecamatan langsung terdeteksi otomatis.</p>
+    <div class="btn-row">
+      <button class="btn btn-ghost" style="color:var(--cyan);border-color:rgba(0,188,212,.25)" onclick="startGPS()" id="btnGPS">📡 GPS</button>
+      <button class="btn btn-ghost" onclick="resetPeta()">🔄</button>
+      <button class="btn btn-prime" id="btnLanjut" onclick="lanjutGame()" disabled style="flex:1">Mulai bertani →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="scr z1" id="sGame">
+  <div class="topbar">
+    <div class="tbl">
+      <span class="badge bg-gold" id="musimBadge">🌧️ Rendeng</span>
+      <span style="font-size:11px;color:var(--muted)">Hari ke-<b id="dayNum">0</b></span>
+      <span class="badge bg-purple" id="kecBadge">📍 —</span>
+    </div>
+    <div class="sc">🌾 <span id="scoreShow">0</span></div>
+  </div>
+  <div class="game-body" id="gameBody"></div>
+</div>
+
+<!-- ══ MODAL VARIETAS ══ -->
+<div class="scr z1" id="sMod">
+  <div class="modal-wrap">
+    <div class="msheet">
+      <div class="m-t" id="mTitle">Pilih varietas</div>
+      <div class="m-s" id="mSub"></div>
+      <div class="m-opts" id="mOpts"></div>
+      <button class="m-cancel" onclick="show('sGame')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ OPT ══ -->
+<div class="scr z1" id="sOpt">
+  <div class="opt-wrap">
+    <div class="opt-card">
+      <span class="oi" id="oIco">🐛</span>
+      <div class="ot" id="oTitle">Serangan OPT!</div>
+      <div class="os" id="oSub"></div>
+      <div class="od" id="oDesc"></div>
+      <div class="oc-list" id="oChoices"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HASIL ══ -->
+<div class="scr z1" id="sRes">
+  <div class="topbar"><span class="badge bg-gold">🌾 Hasil Panen</span></div>
+  <div class="res-body" id="resBody"></div>
+</div>
+
+<!-- ══ HUB ══ -->
+<div class="scr on z1" id="sHub">
+  <div class="topbar">
+    <div class="tbl"><span class="badge bg-gold">🌾 Petani Jagoan</span><span class="badge bg-blue" id="hubYear">2025</span></div>
+    <div class="sc">Musim ke-<span id="hubSN">0</span></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab on"  onclick="switchTab('tHub')">🏠 Hub</div>
+    <div class="tab"     onclick="switchTab('tQuest')">⚔️ Quest</div>
+    <div class="tab"     onclick="switchTab('tAch')">🏆 Badge</div>
+    <div class="tab"     onclick="switchTab('tNotif')">🔔 Jadwal</div>
+  </div>
+  <!-- HUB -->
+  <div class="tab-content on" id="tHub">
+    <div class="bp">
+      <div class="install-banner" id="installBanner">
+        <span class="ib-icon">📲</span>
+        <div class="ib-text">
+          <div class="ib-title">Install ke Homescreen</div>
+          <div class="ib-sub">Bisa dipakai offline di sawah — tanpa buka browser lagi</div>
+        </div>
+        <button class="ib-btn" onclick="installPWA()">Install</button>
+      </div>
+      <div id="hubHero" class="card"></div>
+      <div class="card">
+        <div class="card-t">Riwayat panen</div>
+        <div id="histList"><div style="font-size:12px;color:var(--muted)">Belum ada musim selesai.</div></div>
+      </div>
+      <button class="btn btn-prime btn-full" id="btnMulai" onclick="startSeason()">🌱 Mulai Musim Baru →</button>
+      <button class="btn btn-red btn-full" onclick="confirmReset()">🗑 Reset semua data</button>
+    </div>
+  </div>
+  <!-- QUEST -->
+  <div class="tab-content" id="tQuest">
+    <div class="bp">
+      <div class="quest-panel">
+        <div class="qp-t">⚔️ QUEST MUSIM INI</div>
+        <div id="questList"><div style="font-size:12px;color:var(--muted)">Mulai musim tanam untuk menerima quest.</div></div>
+      </div>
+      <div class="card">
+        <div class="card-t">Quest selesai ✅</div>
+        <div id="questDone"><div style="font-size:12px;color:var(--muted)">Belum ada.</div></div>
+      </div>
+    </div>
+  </div>
+  <!-- BADGE -->
+  <div class="tab-content" id="tAch">
+    <div class="bp">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div class="card-t" style="margin-bottom:0">Achievement Badge</div>
+          <span style="font-size:11px;color:var(--purple);font-weight:700" id="achCount">0 / 0</span>
+        </div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+      <div class="rare-panel">
+        <div class="rp-t">🔮 Varietas Langka</div>
+        <div id="varRare"></div>
+      </div>
+    </div>
+  </div>
+  <!-- JADWAL / NOTIFIKASI -->
+  <div class="tab-content" id="tNotif">
+    <div class="bp">
+      <div class="card">
+        <div class="card-t">Pengingat jadwal sawah</div>
+        <div id="notifStatusArea"></div>
+        <button class="btn btn-purple btn-full" style="margin-top:8px" onclick="requestNotifPermission()">🔔 Aktifkan Notifikasi</button>
+        <button class="btn btn-ghost btn-full" style="margin-top:0" onclick="scheduleTestNotif()">🧪 Tes Pengingat Sekarang</button>
+      </div>
+      <div class="notif-panel">
+        <div class="np-t">📋 JADWAL KEGIATAN MENDATANG</div>
+        <div id="notifList"><div style="font-size:12px;color:var(--muted)">Mulai musim tanam dan atur tanggal untuk melihat jadwal.</div></div>
+      </div>
+      <div class="card">
+        <div class="card-t">Atur tanggal tanam</div>
+        <div style="margin-bottom:8px">
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Tanggal Tanam</label>
+          <input type="date" id="plantDateInput" style="width:100%;background:rgba(0,0,0,.3);border:1px solid var(--brd);border-radius:8px;padding:8px 10px;color:var(--text);font-family:inherit;font-size:12px">
+        </div>
+        <button class="btn btn-green btn-full" onclick="saveSchedule()">💾 Simpan Jadwal & Buat Pengingat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+// ═══════════════════════════════════════════════════
+// SERVICE WORKER REGISTRATION
+// ═══════════════════════════════════════════════════
+let swRegistration = null;
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      swRegistration = await navigator.serviceWorker.register('./sw.js');
+      console.log('[PWA] Service Worker registered:', swRegistration.scope);
+    } catch (e) {
+      console.log('[PWA] SW registration failed:', e);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// PWA INSTALL
+// ═══════════════════════════════════════════════════
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner').classList.remove('show');
+  toast('📲 Petani Jagoan berhasil diinstall! Buka dari homescreen.');
+  deferredInstallPrompt = null;
+});
+async function installPWA() {
+  if (!deferredInstallPrompt) {
+    toast('Buka di browser Chrome/Edge dan pastikan HTTPS untuk install.');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') toast('📲 Menginstall Petani Jagoan...');
+  deferredInstallPrompt = null;
+}
+
+// ═══════════════════════════════════════════════════
+// ONLINE / OFFLINE DETECTION
+// ═══════════════════════════════════════════════════
+function updateOnlineStatus() {
+  const bar = document.getElementById('offlineBar');
+  if (navigator.onLine) {
+    bar.classList.remove('show');
+  } else {
+    bar.classList.add('show');
+  }
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// ═══════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════
+async function requestNotifPermission() {
+  if (!('Notification' in window)) {
+    updateNotifStatus('Perangkat ini tidak mendukung notifikasi browser.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    toast('🔔 Notifikasi aktif! Anda akan diingatkan jadwal penting.');
+    updateNotifStatus('✅ Notifikasi aktif — pengingat jadwal otomatis.');
+  } else {
+    updateNotifStatus('❌ Izin notifikasi ditolak. Aktifkan di pengaturan browser.');
+  }
+}
+
+function updateNotifStatus(msg) {
+  const el = document.getElementById('notifStatusArea');
+  if (el) el.innerHTML = `<div class="al al-ok" style="margin-top:0;margin-bottom:0">${msg}</div>`;
+}
+
+function scheduleTestNotif() {
+  if (Notification.permission !== 'granted') {
+    toast('Aktifkan notifikasi dulu!');
+    return;
+  }
+  setTimeout(() => {
+    new Notification('🌾 Petani Jagoan — Tes Pengingat', {
+      body: 'Notifikasi berfungsi! Anda akan diingatkan jadwal pemupukan dan panen.',
+      icon: './icon-192.png',
+    });
+  }, 2000);
+  toast('🧪 Notifikasi tes akan muncul dalam 2 detik...');
+}
+
+function saveSchedule() {
+  const dateVal = document.getElementById('plantDateInput').value;
+  if (!dateVal) { toast('Pilih tanggal tanam dulu!'); return; }
+  const plantDate = new Date(dateVal);
+  const umur = G.variety?.umur || 110;
+  const schedule = buildScheduleItems(plantDate, umur);
+  // Save to cache for service worker
+  saveScheduleToCache(schedule);
+  renderNotifList(schedule);
+  scheduleLocalNotifications(schedule);
+  toast('💾 Jadwal disimpan! Pengingat akan aktif.');
+}
+
+function buildScheduleItems(plantDate, umur) {
+  const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+  const fmt = d => d.toLocaleDateString('id-ID', {day:'numeric',month:'short',year:'numeric'});
+  return [
+    { id:'pupuk1', task:'🧪 Pemupukan I (7 HST)', date: fmt(addDays(plantDate, 7)),  rawDate: addDays(plantDate, 7) },
+    { id:'pupuk2', task:'🧪 Pemupukan II (25 HST)',date: fmt(addDays(plantDate, 25)), rawDate: addDays(plantDate, 25) },
+    { id:'hpt1',   task:'🔍 Monitoring PHT I',     date: fmt(addDays(plantDate, 21)), rawDate: addDays(plantDate, 21) },
+    { id:'pupuk3', task:'🧪 Pemupukan III (45 HST)',date: fmt(addDays(plantDate, 45)), rawDate: addDays(plantDate, 45) },
+    { id:'hpt2',   task:'🔍 Monitoring PHT II',    date: fmt(addDays(plantDate, 50)), rawDate: addDays(plantDate, 50) },
+    { id:'drain',  task:'💧 Pengeringan Lahan',     date: fmt(addDays(plantDate, umur - 10)), rawDate: addDays(plantDate, umur - 10) },
+    { id:'panen',  task:'🚜 TARGET PANEN',          date: fmt(addDays(plantDate, umur)), rawDate: addDays(plantDate, umur) },
+  ];
+}
+
+function renderNotifList(schedule) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const html = schedule.map(item => {
+    const d = new Date(item.rawDate); d.setHours(0,0,0,0);
+    const diff = Math.ceil((d - today) / 86400000);
+    let badge, cls;
+    if (diff < 0)      { badge = 'Sudah lewat'; cls = 'nb-done'; }
+    else if (diff === 0){ badge = '📌 HARI INI!'; cls = 'nb-urgent'; }
+    else if (diff <= 3) { badge = `${diff} hari lagi`; cls = 'nb-urgent'; }
+    else if (diff <= 7) { badge = `${diff} hari lagi`; cls = 'nb-soon'; }
+    else               { badge = `${diff} hari lagi`; cls = 'nb-ok'; }
+    return `<div class="notif-item">
+      <span class="ni-ico">${item.task.split(' ')[0]}</span>
+      <div class="ni-body">
+        <div class="ni-title">${item.task.replace(/^.\s/,'')}</div>
+        <div class="ni-when">${item.date}</div>
+      </div>
+      <span class="ni-badge ${cls}">${badge}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('notifList').innerHTML = html;
+}
+
+async function saveScheduleToCache(schedule) {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open('petani-jagoan-v1');
+    const data = schedule.map(s => ({ id: s.id, task: s.task, date: s.rawDate.toISOString() }));
+    await cache.put('./schedule-data.json',
+      new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }));
+  } catch (e) { console.log('[PWA] saveSchedule cache error:', e); }
+}
+
+function scheduleLocalNotifications(schedule) {
+  if (Notification.permission !== 'granted') return;
+  const today = new Date(); today.setHours(0,0,0,0);
+  schedule.forEach(item => {
+    const d = new Date(item.rawDate); d.setHours(7,0,0,0); // 07:00 pagi
+    const diff = d - Date.now();
+    if (diff > 0 && diff < 7 * 24 * 60 * 60 * 1000) { // dalam 7 hari
+      setTimeout(() => {
+        new Notification(`🌾 ${item.task}`, {
+          body: `Jadwal sawah hari ini: ${item.date}. Buka Petani Jagoan!`,
+          tag: item.id,
+        });
+      }, diff);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// E-RDKK DB
+// ═══════════════════════════════════════════════════
+const ERDKK = {
+  "tempe":       {kab:"Wajo",  u:200,n:300,o:1000,st:"S",note:"Danau Tempe"},
+  "sabbangparu": {kab:"Wajo",  u:200,n:275,o:1000,st:"S",note:"Pasang surut"},
+  "tanasitolo":  {kab:"Wajo",  u:175,n:275,o:1000,st:"S",note:"Dataran Tempe"},
+  "majauleng":   {kab:"Wajo",  u:225,n:300,o:1000,st:"T",note:"Irigasi produktif"},
+  "pammana":     {kab:"Wajo",  u:200,n:275,o:1000,st:"S",note:"Rawa lebak"},
+  "gilireng":    {kab:"Wajo",  u:175,n:250,o:1000,st:"S",note:"Dataran rendah"},
+  "belawa":      {kab:"Wajo",  u:200,n:300,o:500, st:"S",note:"Pinggiran Tempe"},
+  "pitumpanua":  {kab:"Wajo",  u:225,n:300,o:1000,st:"T",note:"Eks rawa"},
+  "keera":       {kab:"Wajo",  u:175,n:250,o:1000,st:"R",note:"Tadah hujan"},
+  "tanasitolo":  {kab:"Wajo",  u:175,n:275,o:1000,st:"S",note:"Dataran Tempe"},
+  "tanete riattang":{kab:"Bone",u:200,n:300,o:1000,st:"S",note:"Watampone"},
+  "awangpone":   {kab:"Bone",  u:200,n:300,o:1000,st:"T",note:"Irigasi Walanae"},
+  "tellu siattinge":{kab:"Bone",u:225,n:300,o:1000,st:"T",note:"Sentra Bone"},
+  "lalabata":    {kab:"Soppeng",u:200,n:300,o:1000,st:"S",note:"Watansoppeng"},
+  "lilirilau":   {kab:"Soppeng",u:200,n:300,o:1000,st:"T",note:"Irigasi Walanae"},
+  "panca rijang":{kab:"Sidenreng Rappang",u:225,n:300,o:1000,st:"T",note:"Sentra Sidrap"},
+  "suppa":       {kab:"Pinrang",u:225,n:300,o:1000,st:"T",note:"Sentra Pinrang"},
+  "walenrang":   {kab:"Luwu", u:225,n:300,o:1000,st:"T",note:"Sentra Luwu"},
+  "_default":    {kab:"Sulawesi Selatan",u:200,n:300,o:1000,st:"S",note:"Rata-rata Sulsel"}
+};
+function lookupEK(kec) {
+  if (!kec) return ERDKK._default;
+  const k = kec.toLowerCase().replace(/kecamatan\s*/i,'').trim();
+  if (ERDKK[k]) return ERDKK[k];
+  for (const key of Object.keys(ERDKK)) { if (key !== '_default' && (k.includes(key) || key.includes(k))) return ERDKK[key]; }
+  const w = k.split(' '); for (const wd of w) { if (wd.length < 3) continue; for (const key of Object.keys(ERDKK)) { if (key !== '_default' && key.includes(wd)) return ERDKK[key]; } }
+  return ERDKK._default;
+}
+
+// ═══════════════════════════════════════════════════
+// VARIETIES
+// ═══════════════════════════════════════════════════
+const VARS_STD = [
+  {id:'inpari32',name:'Inpari 32',umur:115,pot:9.0,wbc:true,blast:true,note:'Tahan WBC+Blast',rare:false},
+  {id:'inpari30',name:'Inpari 30',umur:114,pot:9.2,wbc:true,blast:true,note:'Potensi tertinggi standar',rare:false},
+  {id:'ciherang',name:'Ciherang',umur:116,pot:8.5,wbc:true,blast:false,note:'Populer, nasi enak',rare:false},
+  {id:'mekongga',name:'Mekongga',umur:116,pot:8.4,wbc:true,blast:true,note:'Stabil di Sulsel',rare:false},
+  {id:'logawa',name:'Logawa',umur:105,pot:7.5,wbc:false,blast:true,note:'Genjah, tadah hujan',rare:false},
+  {id:'ir42',name:'IR-42',umur:125,pot:5.0,wbc:false,blast:false,note:'Tahan rendaman',rare:false},
+];
+const VARS_RARE = [
+  {id:'inpari42',name:'Inpari 42',umur:110,pot:10.5,wbc:true,blast:true,note:'Potensi tertinggi nasional',rare:true,unlock:'grade_S',unlockLabel:'Raih Grade S',emoji:'🌟'},
+  {id:'hipa8',name:'Hipa 8',umur:108,pot:10.2,wbc:true,blast:true,note:'Hibrida premium',rare:true,unlock:'musim5',unlockLabel:'5 musim selesai',emoji:'💎'},
+  {id:'maro',name:'Maro',umur:103,pot:9.8,wbc:true,blast:true,note:'Genjah + tahan ganda',rare:true,unlock:'yield_10',unlockLabel:'Panen 10 ton',emoji:'⚡'},
+  {id:'inpago8',name:'Inpago 8',umur:118,pot:8.5,wbc:false,blast:true,note:'Adaptif kering',rare:true,unlock:'no_opt',unlockLabel:'Satu musim tanpa OPT',emoji:'🛡️'},
+  {id:'sembada',name:'Sembada',umur:112,pot:9.5,wbc:true,blast:true,note:'Premium, aroma wangi',rare:true,unlock:'rc2',unlockLabel:'R/C ≥ 2.5',emoji:'👑'},
+];
+
+// ═══════════════════════════════════════════════════
+// ACHIEVEMENTS
+// ═══════════════════════════════════════════════════
+const ACHIEVEMENTS = [
+  {id:'pertama',name:'Petani Perdana',ico:'🌱',desc:'Selesaikan musim pertama',pts:50,gold:false,cond:p=>p.seasons.length>=1},
+  {id:'grade_S',name:'Sempurna!',ico:'⭐',desc:'Raih Grade S',pts:200,gold:true,cond:p=>p.seasons.some(s=>s.grade==='S')},
+  {id:'grade_A',name:'Petani Andalan',ico:'🏆',desc:'Raih Grade A',pts:100,gold:false,cond:p=>p.seasons.some(s=>s.grade==='A')},
+  {id:'musim3',name:'Veteran',ico:'🎖️',desc:'Selesaikan 3 musim',pts:80,gold:false,cond:p=>p.seasons.length>=3},
+  {id:'musim5',name:'Petani Sejati',ico:'🌾',desc:'Selesaikan 5 musim',pts:150,gold:true,cond:p=>p.seasons.length>=5},
+  {id:'yield_10',name:'Raja Panen',ico:'👑',desc:'Panen ≥ 10 ton',pts:180,gold:true,cond:p=>p.seasons.some(s=>(s.yieldKg||0)>=10000)},
+  {id:'rc2',name:'Pengusaha Tani',ico:'💰',desc:'R/C ratio ≥ 2.5',pts:120,gold:true,cond:p=>p.seasons.some(s=>s.rc>=2.5)},
+  {id:'no_opt',name:'Anti Hama',ico:'🛡️',desc:'Satu musim tanpa OPT',pts:90,gold:false,cond:p=>p.seasons.some(s=>s.noOPT)},
+  {id:'fert_all',name:'Dokter Pupuk',ico:'🧪',desc:'Pupuk 3x tepat waktu',pts:80,gold:false,cond:p=>p.seasons.some(s=>s.fertAllOK)},
+  {id:'drain_time',name:'Timing Master',ico:'⏱️',desc:'Keringkan + panen tepat',pts:70,gold:false,cond:p=>p.seasons.some(s=>s.drainAndTime)},
+  {id:'rendeng_gadu',name:'Dua Musim',ico:'🌤️',desc:'Main Rendeng & Gadu',pts:60,gold:false,cond:p=>p.seasons.some(s=>s.season==='rendeng')&&p.seasons.some(s=>s.season==='gadu')},
+  {id:'pwa_install',name:'Petani Digital',ico:'📲',desc:'Install app ke homescreen',pts:40,gold:false,cond:p=>p.pwaInstalled||false},
+  {id:'notif_on',name:'Selalu Siap',ico:'🔔',desc:'Aktifkan notifikasi jadwal',pts:30,gold:false,cond:p=>p.notifEnabled||false},
+  {id:'wbc_fighter',name:'Lawan WBC',ico:'🪳',desc:'Kendalikan WBC efektif',pts:50,gold:false,cond:p=>p.seasons.some(s=>s.beatWBC)},
+  {id:'blast_fighter',name:'Anti Blast',ico:'🍃',desc:'Kendalikan Blast efektif',pts:50,gold:false,cond:p=>p.seasons.some(s=>s.beatBlast)},
+  {id:'inpari42_used',name:'Varietas Elite',ico:'🌟',desc:'Tanam Inpari 42',pts:60,gold:false,cond:p=>p.seasons.some(s=>s.variety==='Inpari 42')},
+  {id:'surplus_2jt',name:'Untung Besar',ico:'💵',desc:'Keuntungan ≥ Rp 2 juta',pts:70,gold:false,cond:p=>p.seasons.some(s=>s.profit>=2000000)},
+  {id:'musim10',name:'Master Tani',ico:'🎓',desc:'Selesaikan 10 musim',pts:300,gold:true,cond:p=>p.seasons.length>=10},
+  {id:'all_rare',name:'Kolektor Benih',ico:'🔮',desc:'Unlock semua varietas langka',pts:500,gold:true,cond:p=>VARS_RARE.every(v=>isRareUnlocked(v.unlock,p))},
+  {id:'offline_use',name:'Petani Mandiri',ico:'📵',desc:'Mainkan saat offline',pts:25,gold:false,cond:p=>p.usedOffline||false},
+];
+
+// ═══════════════════════════════════════════════════
+// QUESTS
+// ═══════════════════════════════════════════════════
+function generateQuests(season, musimN) {
+  return [
+    {id:'q_pupuk1',name:'Pupuk Tepat I',ico:'🧪',desc:'Pemupukan I di 5–13 HST',reward:15,type:'pupuk1',target:1,progress:0,done:false},
+    {id:'q_pupuk2',name:'Pupuk Tepat II',ico:'🧪',desc:'Pemupukan II di 22–31 HST',reward:15,type:'pupuk2',target:1,progress:0,done:false},
+    {id:'q_pupuk3',name:'Pupuk Tepat III',ico:'🧪',desc:'Pemupukan III di 42–51 HST',reward:15,type:'pupuk3',target:1,progress:0,done:false},
+    {id:'q_monitor',name:'Monitor OPT',ico:'🔍',desc:'Monitoring lapangan 3x',reward:10,type:'monitor',target:3,progress:0,done:false},
+    {id:'q_drain',name:'Keringkan Lahan',ico:'💧',desc:'Keringkan sebelum panen',reward:20,type:'drain',target:1,progress:0,done:false},
+    {id:'q_harvest_time',name:'Panen Tepat Waktu',ico:'🚜',desc:`Panen di hari ke-${(season==='rendeng'?115:115)±5}`,reward:30,type:'harvest_time',target:1,progress:0,done:false},
+    {id:'q_no_skip_gen',name:'Aktif Generatif',ico:'⚡',desc:'Tidak lewati >3 hari fase generatif',reward:20,type:'no_skip_gen',target:1,progress:0,done:false,skipCount:0},
+    ...(musimN>=2?[{id:'q_beat_rc',name:'Efisiensi Tinggi',ico:'💰',desc:'R/C ratio ≥ 2.0',reward:25,type:'beat_rc',target:1,progress:0,done:false}]:[]),
+  ];
+}
+
+// ═══════════════════════════════════════════════════
+// OPT
+// ═══════════════════════════════════════════════════
+const OPTS = [
+  {id:'wbc',ico:'🪳',name:'Wereng Batang Coklat',cond:w=>w.rh>=80&&w.temp>=25,phases:['veg','gen'],prob:.14,
+   desc:'WBC >10 ekor/rumpun. Segera kendalikan!',
+   ch:[{n:'Buprofezin 25 WP',c:350000,e:.93,p:0,el:'Sangat efektif ✓'},{n:'BPMC 500 EC',c:165000,e:.65,p:8,el:'Cukup efektif'},{n:'Biarkan',c:0,e:.08,p:30,el:'Risiko tinggi ⚠️'}]},
+  {id:'blast',ico:'🍃',name:'Blas Leher Malai',cond:w=>w.rh>=85&&w.temp<=27,phases:['gen','maturity'],prob:.15,
+   desc:'Bercak coklat daun bendera. Kondisi sangat kondusif!',
+   ch:[{n:'Azoxystrobin 200 SC',c:420000,e:.95,p:0,el:'Sistemik ✓'},{n:'Tricyclazole 75 WP',c:210000,e:.72,p:6,el:'Cukup efektif'},{n:'Biarkan',c:0,e:.04,p:45,el:'Sangat berisiko ⚠️'}]},
+  {id:'rat',ico:'🐀',name:'Tikus Sawah',cond:_=>true,phases:['gen'],prob:.12,
+   desc:'Jejak gigitan 20% petak. Saat bunting!',
+   ch:[{n:'Gropyokan + Brodifakum',c:150000,e:.82,p:0,el:'Efektif ✓'},{n:'Bubu perangkap',c:70000,e:.58,p:9,el:'Cukup efektif'},{n:'Biarkan',c:0,e:.08,p:28,el:'Risiko tinggi ⚠️'}]},
+];
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+const ER = 6378137;
+const P = {
+  seasons:[], achievements:[],
+  farm:{lat:null,lon:null,luas:1,kec:null,kab:null,erdkk:null},
+  quests:[], questsDone:[],
+  pwaInstalled:false, notifEnabled:false, usedOffline:false,
+};
+const G = {
+  day:0,phase:'prep',score:0,variety:null,plantDay:null,tillDay:null,seedDay:null,
+  fertiDone:[false,false,false],fertOK:[false,false,false],
+  weather:null,season:'rendeng',musimLabel:'',startMonth:0,
+  totalCost:0,yieldKg:0,decisions:[],optActive:false,drainDone:false,
+  noOPT:true,usedTraktor:true,beatWBC:false,beatBlast:false,drainAndTime:false,
+  monitorCount:0,genSkipCount:0,prevVariety:null,
+};
+let MAP=null,DRAWN=null,gWatch=null,gPts=[],gLine=null,gMark=null,thumbMap=null,currentOPT=null;
+
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));document.getElementById(id).classList.add('on')}
+function switchTab(id){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  const idx=['tHub','tQuest','tAch','tNotif'].indexOf(id);
+  document.querySelectorAll('.tab')[idx]?.classList.add('on');
+  if(id==='tAch')renderAchGrid();
+  if(id==='tQuest')renderQuestTab();
+  if(id==='tNotif')renderNotifTab();
+}
+function setText(id,h){const el=document.getElementById(id);if(el)el.innerHTML=h}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function rnd(a,b){return Math.random()*(b-a)+a}
+function toast(msg,ms=2600){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),ms)}
+function addScore(pts,label){G.score+=pts;G.decisions.push({label,pts})}
+function loTxt(t){const el=document.getElementById('loTxt');if(el)el.textContent=t}
+function rpFmt(n){return 'Rp '+Math.round(n).toLocaleString('id-ID')}
+function isRareUnlocked(unlockId,profile=P){
+  const s=profile.seasons;
+  if(unlockId==='grade_S')return s.some(x=>x.grade==='S');
+  if(unlockId==='musim5')return s.length>=5;
+  if(unlockId==='yield_10')return s.some(x=>(x.yieldKg||0)>=10000);
+  if(unlockId==='no_opt')return s.some(x=>x.noOPT);
+  if(unlockId==='rc2')return s.some(x=>x.rc>=2.5);
+  return false;
+}
+
+// ═══════════════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════════════
+async function saveP() {
+  try { await window.storage.set('pj_pwa_v1', JSON.stringify(P)); } catch {
+    try { localStorage.setItem('pj_pwa_v1', JSON.stringify(P)); } catch {}
+  }
+}
+async function loadP() {
+  try { const r = await window.storage.get('pj_pwa_v1'); return r ? JSON.parse(r.value) : null; }
+  catch { try { const s = localStorage.getItem('pj_pwa_v1'); return s ? JSON.parse(s) : null; } catch { return null; } }
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+async function init() {
+  loTxt('Memuat data tersimpan...');
+  const saved = await loadP();
+  if (saved) Object.assign(P, saved);
+  loTxt('GPS...');
+  if (!P.farm.lat) {
+    try {
+      if (navigator.geolocation) {
+        const pos = await new Promise((r,j) => navigator.geolocation.getCurrentPosition(r,j,{timeout:7000}));
+        P.farm.lat = pos.coords.latitude; P.farm.lon = pos.coords.longitude;
+      }
+    } catch {}
+    if (!P.farm.lat) { P.farm.lat = -4.0; P.farm.lon = 120.2; }
+  }
+  loTxt('Cuaca...');
+  await fetchWeather();
+  // Offline achievement
+  if (!navigator.onLine) { P.usedOffline = true; checkAchievements(); }
+  // Notif status
+  if ('Notification' in window && Notification.permission === 'granted') {
+    P.notifEnabled = true; checkAchievements();
+  }
+  updateOnlineStatus();
+  document.getElementById('loOv').style.display = 'none';
+  renderHub(); show('sHub');
+}
+
+async function fetchWeather() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${P.farm.lat}&longitude=${P.farm.lon}&current=temperature_2m,relative_humidity_2m,rain,wind_speed_10m,dew_point_2m&timezone=auto`);
+    const d = await r.json(); const c = d.current || {};
+    G.weather = {temp:Math.round(c.temperature_2m||28),rh:Math.round(c.relative_humidity_2m||76),rain:Math.round((c.rain||0)*10)/10,wind:Math.round(c.wind_speed_10m||9),dp:Math.round(c.dew_point_2m||22)};
+  } catch { G.weather = {temp:28,rh:76,rain:.3,wind:9,dp:22}; }
+}
+
+// ═══════════════════════════════════════════════════
+// HUB
+// ═══════════════════════════════════════════════════
+function renderHub() {
+  setText('hubYear', new Date().getFullYear());
+  setText('hubSN', P.seasons.length);
+  const tot = (P.seasons.reduce((a,s)=>a+(s.yieldKg||0),0)/1000).toFixed(1);
+  const avgRC = P.seasons.length ? (P.seasons.reduce((a,s)=>a+(s.rc||0),0)/P.seasons.length).toFixed(2) : '—';
+  const best = P.seasons.reduce((b,s)=>{const o={S:4,A:3,B:2,C:1};return(o[s.grade]||0)>(o[b]||0)?s.grade:b},'—');
+  const gC = {S:'#e8a020',A:'#2fa854',B:'#2a78d6',C:'#d63e3e','—':'#6e82a0'}[best];
+  setText('hubHero', `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:9px">
+      <div><div style="font-size:14px;font-weight:700">Sawah ${P.farm.kec||'Anda'} ${P.farm.kab?'• '+P.farm.kab:''}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:2px">${P.farm.luas}Ha • ${P.seasons.length} musim • ${P.achievements.length} badge</div></div>
+      <div style="width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;border:2px solid ${gC};color:${gC};flex-shrink:0">${best}</div>
+    </div>
+    <div class="g4">
+      <div class="stat"><span class="sv" style="color:var(--green)">${tot}t</span><span class="sl">Total panen</span></div>
+      <div class="stat"><span class="sv" style="color:#64b5f6">${avgRC}</span><span class="sl">Avg R/C</span></div>
+      <div class="stat"><span class="sv" style="color:var(--purple)">${P.achievements.length}</span><span class="sl">Badge</span></div>
+      <div class="stat"><span class="sv" style="color:var(--gold)">${VARS_RARE.filter(v=>isRareUnlocked(v.unlock)).length}/${VARS_RARE.length}</span><span class="sl">Langka</span></div>
+    </div>`);
+  if (P.seasons.length) {
+    setText('histList', P.seasons.slice().reverse().map(s => {
+      const gC2={S:'#e8a020',A:'#2fa854',B:'#2a78d6',C:'#d63e3e'}[s.grade]||'#6e82a0';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)">
+        <span style="font-size:16px">${s.season==='rendeng'?'🌧️':'☀️'}</span>
+        <div style="flex:1"><div style="font-size:12px;font-weight:700">${s.musimLabel} <span style="color:${gC2};font-weight:800">${s.grade}</span></div>
+        <div style="font-size:10px;color:var(--muted)">${s.variety||'—'} • ${s.luas||1}Ha</div></div>
+        <div style="text-align:right"><div style="font-size:12px;font-weight:700;color:var(--green)">${((s.yieldKg||0)/1000).toFixed(2)}t</div>
+        <div style="font-size:10px;color:var(--muted)">R/C ${(s.rc||0).toFixed(2)}</div></div>
+      </div>`;
+    }).join(''));
+  }
+  const ns = getNextSeason();
+  setText('btnMulai', `🌱 Mulai ${ns.label} →`);
+}
+
+function getNextSeason() {
+  const m = new Date().getMonth(), isR = [9,10,11,0,1,2].includes(m), num = P.seasons.length + 1;
+  return {label:`Musim ${num} (${isR?'Rendeng':'Gadu'})`, season:isR?'rendeng':'gadu', num, startMonth:m};
+}
+function startSeason(){if(!DRAWN||!DRAWN.getLayers().length){show('sMap');setTimeout(initMap,200);}else beginGame();}
+async function confirmReset(){if(!confirm('Reset semua data?'))return;P.seasons=[];P.achievements=[];P.quests=[];P.questsDone=[];await saveP();renderHub();toast('Data direset.');}
+
+// ═══════════════════════════════════════════════════
+// ACHIEVEMENTS
+// ═══════════════════════════════════════════════════
+function checkAchievements() {
+  ACHIEVEMENTS.forEach(a => {
+    if (P.achievements.includes(a.id)) return;
+    if (a.cond(P)) { P.achievements.push(a.id); showAchPop(a); addScore(a.pts, `🏆 ${a.name} +${a.pts}`); }
+  });
+}
+function showAchPop(a) {
+  const el = document.getElementById('achPop');
+  el.innerHTML = `<div style="font-size:34px;text-align:center;display:block;margin-bottom:8px">${a.ico}</div>
+    <div class="ap-t">Achievement Unlocked!</div>
+    <div style="font-size:14px;font-weight:700;margin:3px 0">${a.name}</div>
+    <div style="font-size:11px;color:var(--muted)">${a.desc}</div>
+    <div class="ap-r">+${a.pts} poin bonus!</div>`;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3500);
+}
+function renderAchGrid() {
+  setText('achCount', `${P.achievements.length} / ${ACHIEVEMENTS.length}`);
+  setText('achGrid', ACHIEVEMENTS.map(a => {
+    const done = P.achievements.includes(a.id);
+    return `<div class="ach-c ${done?(a.gold?'gd':'un'):''}">
+      <span class="ach-i">${a.ico}</span>
+      <div class="ach-nm">${a.name}</div>
+      <div class="ach-pts">${done?'+'+a.pts+' ✓':'?'}</div>
+    </div>`;
+  }).join(''));
+  setText('varRare', VARS_RARE.map(v => {
+    const unlocked = isRareUnlocked(v.unlock);
+    return `<div class="rare-c">
+      <span class="rc-i">${v.emoji}</span>
+      <div class="rc-b">
+        <div class="rc-n ${unlocked?'open':''}">${v.name}${unlocked?' 🔓':' 🔒'}</div>
+        <div class="rc-m">${v.umur}HST • ${v.pot}t/ha — ${v.note}</div>
+        <div class="rc-m" style="color:${unlocked?'var(--green)':'var(--muted)'}">${unlocked?'✓ Bisa digunakan':'Syarat: '+v.unlockLabel}</div>
+      </div>
+    </div>`;
+  }).join(''));
+}
+
+// ═══════════════════════════════════════════════════
+// QUESTS
+// ═══════════════════════════════════════════════════
+function renderQuestTab() {
+  const active = P.quests.filter(q=>!q.done);
+  setText('questList', active.length ? active.map(q=>`
+    <div class="qi">
+      <span class="qi-i">${q.ico}</span>
+      <div class="qi-b"><span class="qi-n">${q.name}</span><span class="qi-d">${q.desc}</span></div>
+      <div><div class="qi-p">${q.progress}/${q.target}</div>
+      <div class="qi-bw"><div class="qi-bar"><div class="qi-fill" style="width:${Math.round(q.progress/q.target*100)}%"></div></div></div></div>
+    </div>`).join('') : '<div style="font-size:12px;color:var(--green)">🎉 Semua quest musim ini selesai!</div>');
+  const done = P.questsDone;
+  setText('questDone', done.length ? done.slice(-5).reverse().map(q=>`
+    <div class="qi"><span class="qi-i">${q.ico}</span>
+    <div class="qi-b"><span class="qi-n">${q.name}</span><span class="qi-d">+${q.reward} poin bonus</span></div>
+    <span style="font-size:14px;color:var(--green)">✅</span></div>`).join('') : '<div style="font-size:12px;color:var(--muted)">Belum ada.</div>');
+}
+function renderNotifTab() {
+  // Build jadwal dari tanam hari ini jika ada
+  if (G.plantDay != null) {
+    const plantDate = new Date();
+    plantDate.setDate(plantDate.getDate() - G.day + G.plantDay);
+    const sched = buildScheduleItems(plantDate, G.variety?.umur || 110);
+    renderNotifList(sched);
+  }
+  const perm = 'Notification' in window ? Notification.permission : 'denied';
+  const statusMap = {granted:'✅ Notifikasi aktif', denied:'❌ Notifikasi ditolak — aktifkan di pengaturan browser', default:'⏳ Notifikasi belum diaktifkan'};
+  document.getElementById('notifStatusArea').innerHTML = `<div class="al al-ok" style="margin-bottom:0">${statusMap[perm]||'—'}</div>`;
+}
+function updateQuest(type, val=1) {
+  let changed = false;
+  P.quests.forEach(q => {
+    if (q.done) return;
+    if (q.type === type) {
+      q.progress = Math.min(q.target, (q.progress||0) + val);
+      if (q.progress >= q.target) { q.done = true; P.questsDone.push({...q}); addScore(q.reward, `⚔️ Quest: ${q.name} +${q.reward}`); toast(`⚔️ Quest selesai: ${q.name}! +${q.reward}`,3000); changed = true; }
+    }
+  });
+  if (changed) saveP();
+}
+
+// ═══════════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════════
+function initMap() {
+  if (MAP) { MAP.invalidateSize(); return; }
+  MAP = L.map('map',{zoomControl:true,attributionControl:false}).setView([P.farm.lat||(-4),P.farm.lon||120.2],15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:22,opacity:.3}).addTo(MAP);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:22,opacity:.88}).addTo(MAP);
+  DRAWN = new L.FeatureGroup().addTo(MAP);
+  new L.Control.Draw({draw:{polygon:{allowIntersection:false,shapeOptions:{color:'#2fa854',weight:2.5,fillColor:'#2fa854',fillOpacity:.15}},rectangle:{shapeOptions:{color:'#2fa854',weight:2.5,fillColor:'#2fa854',fillOpacity:.15}},polyline:false,circle:false,marker:false,circlemarker:false},edit:{featureGroup:DRAWN}}).addTo(MAP);
+  MAP.on(L.Draw.Event.CREATED,e=>{DRAWN.clearLayers();DRAWN.addLayer(e.layer);prosesPolygon(e.layer)});
+  MAP.on(L.Draw.Event.EDITED,e=>{e.layers.eachLayer(l=>prosesPolygon(l))});
+  MAP.flyTo([P.farm.lat||(-4),P.farm.lon||120.2],17);
+}
+function centroid(p){let a=0,b=0;p.forEach(x=>{a+=x.lat;b+=x.lng});return{lat:a/p.length,lng:b/p.length}}
+function spherA(pts){const r=d=>d*Math.PI/180,n=pts.length;let t=0;for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];t+=r(b.lng-a.lng)*(2+Math.sin(r(a.lat))+Math.sin(r(b.lat)))}return Math.abs(t*ER*ER/2)}
+function haversM(a,b){const r=d=>d*Math.PI/180,dA=r(b.lat-a.lat),dL=r(b.lng-a.lng);return 2*ER*Math.asin(Math.sqrt(Math.sin(dA/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dL/2)**2))}
+async function prosesPolygon(layer) {
+  let pts = layer.getLatLngs(); while(Array.isArray(pts[0])) pts=pts[0];
+  const aM2=spherA(pts),cen=centroid(pts);
+  P.farm.luas=parseFloat((aM2/10000).toFixed(4));P.farm.lat=cen.lat;P.farm.lon=cen.lng;
+  setText('luasD',P.farm.luas+' Ha');setText('luasM',Math.round(aM2).toLocaleString('id-ID')+' m²');
+  document.getElementById('rpill').classList.add('show');document.getElementById('btnLanjut').disabled=true;
+  setText('locD','📍 Mendeteksi kecamatan...');
+  try {
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${cen.lat}&lon=${cen.lng}&zoom=13`,{headers:{'User-Agent':'PetaniJagoanPWA/1.0'}});
+    const d=await r.json();const a=d.address||{};
+    P.farm.kec=a.village||a.suburb||a.municipality||a.town||null;P.farm.kab=a.county||a.city||null;
+  } catch { P.farm.kec=null;P.farm.kab=null; }
+  P.farm.erdkk = lookupEK(P.farm.kec);
+  setText('locD',`📍 ${P.farm.kec||'Terdeteksi'} ${P.farm.kab?'• '+P.farm.kab:''}`);
+  const ek = P.farm.erdkk;
+  setText('ekU',ek.u);setText('ekN',ek.n);setText('ekO',ek.o);
+  setText('ekNote',`${ek.note} (Permentan 40/2007)`);
+  document.getElementById('epill').classList.add('show');document.getElementById('btnLanjut').disabled=false;
+  checkAchievements();await saveP();
+}
+function startGPS() {
+  if(!navigator.geolocation){toast('GPS tidak tersedia');return}
+  gPts=[];document.getElementById('gpsBar').classList.add('on');
+  const btn=document.getElementById('btnGPS');btn.textContent='✅ Selesai';btn.onclick=stopGPS;
+  gWatch=navigator.geolocation.watchPosition(pos=>{
+    if(pos.coords.accuracy>20)return;
+    const pt=L.latLng(pos.coords.latitude,pos.coords.longitude);
+    if(gPts.length&&haversM(gPts[gPts.length-1],pt)<2)return;
+    gPts.push(pt);
+    if(!gMark)gMark=L.circleMarker(pt,{radius:5,color:'#00bcd4',fillColor:'#00bcd4',fillOpacity:1}).addTo(MAP);
+    else gMark.setLatLng(pt);
+    if(gPts.length>1){if(!gLine)gLine=L.polyline(gPts,{color:'#00bcd4',weight:4}).addTo(MAP);else gLine.setLatLngs(gPts)}
+    MAP.panTo(pt);setText('gpsTxt',gPts.length+' titik GPS');
+  },null,{enableHighAccuracy:true,maximumAge:0});
+}
+function stopGPS() {
+  if(gPts.length<3){toast('Min 3 titik');return}
+  navigator.geolocation.clearWatch(gWatch);
+  if(gLine){MAP.removeLayer(gLine);gLine=null}if(gMark){MAP.removeLayer(gMark);gMark=null}
+  DRAWN.clearLayers();
+  const poly=L.polygon(gPts,{color:'#2fa854',weight:2.5,fillColor:'#2fa854',fillOpacity:.15});
+  DRAWN.addLayer(poly);MAP.fitBounds(poly.getBounds(),{padding:[18,18]});prosesPolygon(poly);
+  document.getElementById('gpsBar').classList.remove('on');
+  const btn=document.getElementById('btnGPS');btn.textContent='📡 GPS';btn.onclick=startGPS;
+}
+function resetPeta() {
+  if(gWatch){navigator.geolocation.clearWatch(gWatch);gWatch=null}
+  if(DRAWN)DRAWN.clearLayers();if(gLine){MAP.removeLayer(gLine);gLine=null}if(gMark){MAP.removeLayer(gMark);gMark=null}
+  gPts=[];['rpill','epill'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  document.getElementById('btnLanjut').disabled=true;document.getElementById('gpsBar').classList.remove('on');
+}
+async function lanjutGame(){await fetchWeather();beginGame();}
+
+// ═══════════════════════════════════════════════════
+// GAME
+// ═══════════════════════════════════════════════════
+function beginGame() {
+  const ns = getNextSeason();
+  const lastVar = P.seasons.length ? P.seasons[P.seasons.length-1].variety : null;
+  Object.assign(G,{day:0,phase:'prep',score:0,variety:null,plantDay:null,tillDay:null,seedDay:null,
+    fertiDone:[false,false,false],fertOK:[false,false,false],
+    totalCost:0,yieldKg:0,decisions:[],optActive:false,drainDone:false,
+    noOPT:true,usedTraktor:true,beatWBC:false,beatBlast:false,drainAndTime:false,
+    monitorCount:0,genSkipCount:0,prevVariety:lastVar,
+    season:ns.season,musimLabel:ns.label,startMonth:ns.startMonth});
+  P.quests = generateQuests(ns.season, P.seasons.length+1);
+  currentOPT = null;
+  const last = P.seasons[P.seasons.length-1];
+  if (last) {const good=last.grade==='S'||last.grade==='A';if(good)addScore(10,'🔄 Carry-over bonus');else{G.score-=5;G.decisions.push({label:'⚠️ Penalti carry-over',pts:-5});}}
+  setText('musimBadge',G.season==='rendeng'?'🌧️ Rendeng':'☀️ Gadu');
+  setText('kecBadge','📍 '+(P.farm.kec||'Lahan'));
+  show('sGame');setTimeout(initThumbMap,220);renderGame();
+}
+function initThumbMap() {
+  if(thumbMap){thumbMap.remove();thumbMap=null}
+  const el=document.getElementById('mapThumb');if(!el||!P.farm.lat)return;
+  thumbMap=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false}).setView([P.farm.lat,P.farm.lon],17);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:22}).addTo(thumbMap);
+  if(DRAWN&&DRAWN.getLayers().length){const poly=DRAWN.getLayers()[0];const cl=L.polygon(poly.getLatLngs(),{color:'#2fa854',weight:2,fillColor:'#2fa854',fillOpacity:.2});cl.addTo(thumbMap);thumbMap.fitBounds(cl.getBounds(),{padding:[7,7]});}
+}
+function renderGame() {
+  setText('dayNum',G.day);setText('scoreShow',G.score);
+  document.getElementById('gameBody').innerHTML=buildField()+buildWeather()+buildErdkk()+buildQuestMini()+buildActions()+`<button class="skip-btn" onclick="skipDay()">⏩ Lewati hari ini</button>`;
+  checkOPT();if(thumbMap)thumbMap.invalidateSize();
+}
+function buildField() {
+  const hst=G.plantDay!=null?G.day-G.plantDay:-1,umur=G.variety?.umur||110,pct=hst>=0?Math.min(100,Math.round(hst/umur*100)):0;
+  let lbl,sub,bc='#2fa854';
+  if(G.phase==='prep'){lbl='🔧 Persiapan';sub='Bajak & ratakan'}
+  else if(G.phase==='seedbed'){lbl='🌱 Persemaian';sub=`${G.seedDay!=null?G.day-G.seedDay:0}/14 hari`}
+  else if(G.phase==='planting'){lbl='🌾 Siap tanam!';sub='Pilih varietas';bc='#e8a020'}
+  else if(G.phase==='veg'){lbl=`🌿 Vegetatif ${hst}HST`;sub='Anakan aktif'}
+  else if(G.phase==='gen'){lbl=`🌾 Generatif ${hst}HST`;sub='Bunting — kritis!';bc='#d4930a'}
+  else if(G.phase==='maturity'){lbl=`🍚 Masak susu ${hst}HST`;sub='Siapkan panen';bc='#e8a020'}
+  return `<div class="field-card"><div class="field-thumb"><div id="mapThumb"></div>
+    <div class="fov"><div class="fov-p">${lbl}</div><div class="fov-m">${P.farm.luas}Ha • ${P.farm.kec||'Lahan'} • ${sub} • ${G.musimLabel}</div></div></div>
+    <div class="prog-row"><div class="prog-w"><div class="prog-l"><span>${hst>=0?hst+'HST':'—'}</span><span>${umur}HST</span></div>
+    <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${bc}"></div></div></div>
+    <div class="prog-pct" style="color:${bc}">${pct}%</div></div></div>`;
+}
+function buildWeather() {
+  const w=G.weather||{temp:28,rh:76,rain:0,wind:9};
+  let al='';
+  if(w.rh>=88&&G.phase==='gen')al=`<div class="al al-d">⚠️ Kelembapan ${w.rh}% — Blast sangat kondusif!</div>`;
+  else if(w.rain>5&&G.phase==='maturity')al=`<div class="al al-w">🌧️ Hujan ${w.rain}mm — panen terhambat!</div>`;
+  else if(G.phase!=='prep')al=`<div class="al al-ok">✅ Cuaca ${w.rh<82?'baik':'waspada'}</div>`;
+  return `<div class="sec"><div class="sec-t">Cuaca Lahan</div><div class="wg">
+    <div class="ws"><span class="wv" style="color:#64b5f6">${w.temp}°C</span><span class="wl">Suhu</span></div>
+    <div class="ws"><span class="wv" style="color:#80cbc4">${w.rh}%</span><span class="wl">RH</span></div>
+    <div class="ws"><span class="wv" style="color:#90caf9">${w.rain}mm</span><span class="wl">Hujan</span></div>
+    <div class="ws"><span class="wv" style="color:#b0bec5">${w.wind}km/j</span><span class="wl">Angin</span></div></div>${al}</div>`;
+}
+function buildErdkk() {
+  const ek=P.farm.erdkk||ERDKK._default,l=P.farm.luas;
+  const stC=ek.st==='T'?'#ce93d8':ek.st==='S'?'#fbbf24':'#86efac';
+  return `<div class="ek"><div class="ek-t">📦 E-RDKK Kec. ${P.farm.kec||'—'}</div>
+    <div style="display:flex;gap:5px;margin-bottom:5px">
+      <div class="stat" style="flex:1"><span class="sv" style="color:#64b5f6">${Math.round(ek.u*l)}kg</span><span class="sl">Urea</span></div>
+      <div class="stat" style="flex:1"><span class="sv" style="color:#ce93d8">${Math.round(ek.n*l)}kg</span><span class="sl">NPK</span></div>
+      <div class="stat" style="flex:1"><span class="sv" style="color:#86efac">${Math.round(ek.o*l)}kg</span><span class="sl">Organik</span></div>
+    </div>
+    <div style="font-size:10px;color:var(--muted)">Hara P: <b style="color:${stC}">${ek.st==='T'?'Tinggi':ek.st==='S'?'Sedang':'Rendah'}</b> • ${ek.note}</div></div>`;
+}
+function buildQuestMini() {
+  const active=P.quests.filter(q=>!q.done).slice(0,2);
+  if(!active.length)return '';
+  return `<div class="quest-panel"><div class="qp-t">⚔️ QUEST AKTIF</div>
+    ${active.map(q=>`<div class="qi"><span class="qi-i">${q.ico}</span>
+    <div class="qi-b"><span class="qi-n">${q.name}</span><span class="qi-d">${q.desc}</span></div>
+    <div><div class="qi-p">${q.progress}/${q.target}</div>
+    <div class="qi-bw"><div class="qi-bar"><div class="qi-fill" style="width:${Math.round(q.progress/q.target*100)}%"></div></div></div>
+    </div></div>`).join('')}</div>`;
+}
+function buildActions() {
+  const hst=G.plantDay!=null?G.day-G.plantDay:-1,umur=G.variety?.umur||110;
+  const ek=P.farm.erdkk||ERDKK._default,l=P.farm.luas;
+  let b='';
+  if(G.phase==='prep'){
+    if(!G.tillDay)b=`<button class="ab hl" onclick="doTill(750000,'traktor',20)"><span class="ab-i">🚜</span><span class="ab-n">Bajak & garu (traktor)</span><span class="ab-s">Optimal, +20</span><span class="ab-c">Rp 750.000</span></button>
+      <button class="ab" onclick="doTill(300000,'manual',10)"><span class="ab-i">👨‍🌾</span><span class="ab-n">Cangkul manual</span><span class="ab-s">Hemat, 5 hari, +10</span><span class="ab-c">Rp 300.000</span></button>`;
+  } else if(G.phase==='seedbed'){
+    if(!G.seedDay)b=`<button class="ab hl" onclick="doSeedbed()" style="grid-column:1/-1"><span class="ab-i">🌱</span><span class="ab-n">Persemaian benih</span><span class="ab-s">14 hari bibit siap tanam</span><span class="ab-c">Rp 280.000</span></button>`;
+    else b=`<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:5px">🌱 Hari ke-${G.day-G.seedDay} — ${Math.max(0,14-(G.day-G.seedDay))} hari lagi</div>`;
+  } else if(G.phase==='planting'){
+    b=`<button class="ab hl" onclick="openVarModal()" style="grid-column:1/-1"><span class="ab-i">🌾</span><span class="ab-n">Pilih varietas & tanam</span><span class="ab-s">Termasuk varietas langka jika sudah unlock!</span></button>`;
+  } else if(G.phase==='veg'){
+    const u1=Math.round(ek.u*l*.55),n1=Math.round(ek.n*l*.38);
+    const u2=Math.round(ek.u*l*.45),n2=Math.round(ek.n*l*.32);
+    if(!G.fertiDone[0]&&hst>=5&&hst<=13)b+=`<button class="fb" onclick="doFert(0,${Math.round(u1*1800+n1*1840)},${u1},${n1},true)"><div class="fb-t">🧪 Pemupukan I — E-RDKK Kec. ${P.farm.kec||'—'}</div><div class="fb-d"><span class="fd">Urea ${u1}kg</span><span class="fd">NPK ${n1}kg</span></div><div class="fb-s">55%+38% alokasi • Tepat 5–13 HST ⚔️ Quest</div><div class="fb-c">≈ ${rpFmt(u1*1800+n1*1840)}</div></button>`;
+    if(!G.fertiDone[1]&&hst>=22&&hst<=31)b+=`<button class="fb" onclick="doFert(1,${Math.round(u2*1800+n2*1840)},${u2},${n2},true)"><div class="fb-t">🧪 Pemupukan II — Kec. ${P.farm.kec||'—'}</div><div class="fb-d"><span class="fd">Urea ${u2}kg</span><span class="fd">NPK ${n2}kg</span></div><div class="fb-s">45%+32% sisa • Tepat 22–31 HST ⚔️ Quest</div><div class="fb-c">≈ ${rpFmt(u2*1800+n2*1840)}</div></button>`;
+    b+=`<button class="ab" onclick="doObserve()"><span class="ab-i">🔍</span><span class="ab-n">Monitoring PHT</span><span class="ab-s">Amati OPT (quest: 3x)</span></button>`;
+    if(hst>=40)G.phase='gen';
+  } else if(G.phase==='gen'){
+    const n3=Math.round(ek.n*l*.30);
+    if(!G.fertiDone[2]&&hst>=42&&hst<=51)b+=`<button class="fb" onclick="doFert(2,${Math.round(n3*1840)},0,${n3},true)"><div class="fb-t">🧪 Pemupukan III — tanpa Urea</div><div class="fb-d"><span class="fd">NPK ${n3}kg</span></div><div class="fb-s">30% NPK — cegah over-N saat bunting ⚔️ Quest</div><div class="fb-c">≈ ${rpFmt(n3*1840)}</div></button>`;
+    b+=`<button class="ab" onclick="doObserve()"><span class="ab-i">🔍</span><span class="ab-n">Monitor Blast</span><span class="ab-s">Cek daun bendera & tikus</span></button>`;
+    if(hst>=(umur-20))G.phase='maturity';
+  } else if(G.phase==='maturity'){
+    if(!G.drainDone&&hst>=(umur-12))b+=`<button class="ab hl" onclick="doDrain()" style="grid-column:1/-1"><span class="ab-i">💧</span><span class="ab-n">Keringkan lahan ⚔️ Quest</span><span class="ab-s">Stop air 10 hari sebelum panen</span></button>`;
+    if(hst>=umur)b+=`<button class="ab hl" onclick="doHarvest()"><span class="ab-i">🚜</span><span class="ab-n">PANEN SEKARANG</span><span class="ab-s">${G.drainDone?'Lahan kering ✓':'⚠️ Belum kering!'}</span><span class="ab-c">Rp 1.200.000</span></button>`;
+    if(!b)b=`<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:5px">⏳ Tunggu hari ke-${umur}...</div>`;
+  }
+  if(!b)b=`<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:5px">⏳ Tidak ada aksi kritis hari ini.</div>`;
+  return `<div class="sec"><div class="sec-t">Aksi Tersedia</div><div class="ag">${b}</div></div>`;
+}
+
+function doTill(c,type,pts){G.totalCost+=c;G.tillDay=G.day;if(type!=='traktor')G.usedTraktor=false;addScore(pts,`🚜 Olah lahan ${type}`);toast(`✅ Lahan diolah. +${pts}`);G.phase='seedbed';advDay(type==='traktor'?2:5)}
+function doSeedbed(){G.totalCost+=280000;G.seedDay=G.day;addScore(15,'🌱 Persemaian');toast('🌱 Benih disemai!');advDay(1)}
+function openVarModal(){
+  const w=G.weather;
+  const allVars=[...VARS_STD,...VARS_RARE.filter(v=>isRareUnlocked(v.unlock))];
+  const scored=allVars.map(v=>{let sk=0;if(G.season==='rendeng'&&v.blast)sk+=30;if(G.season==='gadu'&&v.wbc)sk+=25;if(w.rh>=80&&v.blast)sk+=18;sk+=v.pot*3;return{...v,sk}}).sort((a,b)=>b.sk-a.sk);
+  setText('mTitle','Pilih varietas padi');
+  setText('mSub',`${G.season==='rendeng'?'Rendeng 🌧️':'Gadu ☀️'} • Kec. ${P.farm.kec||'—'}${VARS_RARE.some(v=>isRareUnlocked(v.unlock))?' • 🔮 Varietas langka tersedia!':''}`);
+  setText('mOpts',scored.map(v=>`<button class="m-opt ${v.rare?'rare-opt':''}" onclick='doPlant(${JSON.stringify(v)})'>
+    <span class="mo-i">${v.rare?(v.emoji||'🔮'):'🌾'}</span>
+    <div class="mo-b"><span class="mo-n">${v.name}${v.rare?' 🔮':''}</span>
+    <span class="mo-d">${v.umur}HST • ${v.pot}t/ha${v.blast?' • Blast✓':''}${v.wbc?' • WBC✓':''} — ${v.note}</span>
+    ${v.rare?`<span class="mo-rare">★ Langka — ${v.unlockLabel}</span>`:''}
+    <span class="mo-sc">Skor: ${v.sk}</span></div></button>`).join(''));
+  show('sMod');
+}
+function doPlant(v){
+  show('sGame');G.variety=v;G.plantDay=G.day;G.totalCost+=380000;
+  const m=new Date().getMonth()+1,opt=G.season==='rendeng'?[10,11,12]:[4,5,6];
+  const tb=(opt.includes(m)?28:12)+(v.sk>55?18:7)+(v.rare?15:0);
+  addScore(tb,`🌾 Tanam ${v.name}${v.rare?' 🔮':''}`);
+  if(G.prevVariety&&v.name!==G.prevVariety)updateQuest('rare_var');
+  toast(`🌾 ${v.name} ditanam!${v.rare?' ✨ Varietas langka!':''}`);
+  G.phase='veg';G.optActive=false;advDay(1);
+}
+function doFert(idx,cost,u,n,isOK=false){
+  if(G.fertiDone[idx]){toast('Sudah dipupuk!');return}
+  const hst=G.day-G.plantDay,win=[[5,13],[22,31],[42,51]][idx],ok=isOK&&hst>=win[0]&&hst<=win[1];
+  G.fertiDone[idx]=true;G.fertOK[idx]=ok;G.totalCost+=cost;
+  const pts=ok?26:10;addScore(pts,`🧪 Pupuk ${['I','II','III'][idx]} (${ok?'tepat':'meleset'})`);
+  if(ok)updateQuest(['pupuk1','pupuk2','pupuk3'][idx]);
+  toast(ok?`✅ Pupuk ${['I','II','III'][idx]} tepat! +${pts}`:`⚠️ Kurang optimal +${pts}`);advDay(1);
+}
+function doObserve(){
+  addScore(5,'🔍 Monitoring');G.monitorCount++;updateQuest('monitor');
+  const w=G.weather;
+  if(w.rh>=85&&w.temp<=27&&G.phase==='gen')toast('⚠️ Kondusif Blast! Siapkan fungisida.');
+  else toast('🔍 Monitoring selesai. +5');advDay(1);
+}
+function doDrain(){G.drainDone=true;addScore(20,'💧 Keringkan lahan');updateQuest('drain');toast('💧 Lahan dikeringkan! +20');advDay(1)}
+function doHarvest(){
+  G.totalCost+=1200000;const hst=G.day-G.plantDay,umur=G.variety.umur;
+  const diff=Math.abs(hst-umur),tb=diff<=3?40:diff<=7?25:10;
+  const ek=P.farm.erdkk||ERDKK._default;
+  const yHa=G.variety.pot*(.62+(G.fertiDone.filter(Boolean).length/3)*.38)*(G.drainDone?1.09:1)*(G.weather.rh>88?.83:1)*(G.optActive?.87:1)*(ek.st==='T'?1.05:ek.st==='R'?.92:1)*((P.seasons[P.seasons.length-1]?.grade==='S'||P.seasons[P.seasons.length-1]?.grade==='A')?1.05:.98);
+  G.yieldKg=Math.round(yHa*P.farm.luas*1000);
+  if(diff<=5){updateQuest('harvest_time');if(G.drainDone)G.drainAndTime=true;}
+  addScore(tb+Math.round(yHa*9),`🚜 Panen hari ke-${hst} — ${yHa.toFixed(1)}t/ha`);
+  showResult();
+}
+function skipDay(){if(G.phase==='gen')G.genSkipCount++;advDay(1);toast('⏩ Dilewati')}
+function advDay(n=1){
+  G.day+=n;
+  if(G.seedDay!=null&&!G.plantDay&&G.day-G.seedDay>=14)G.phase='planting';
+  if(G.weather){G.weather.temp=clamp(G.weather.temp+rnd(-1,1),22,36);G.weather.rh=clamp(G.weather.rh+rnd(-3,3),50,98);G.weather.rain=G.season==='rendeng'?Math.round(rnd(0,8)/2*10)/10:Math.round(rnd(0,2)/2*10)/10;}
+  renderGame();
+}
+function checkOPT(){
+  if(currentOPT||!G.plantDay)return;const hst=G.day-G.plantDay;if(hst<10)return;
+  for(const opt of OPTS){if(!opt.phases.includes(G.phase)||!opt.cond(G.weather))continue;if(Math.random()<opt.prob){G.noOPT=false;triggerOPT(opt);return}}
+}
+function triggerOPT(opt){
+  currentOPT=opt;const hst=G.day-G.plantDay;
+  setText('oIco',opt.ico);setText('oTitle',`⚠️ Serangan ${opt.name}!`);
+  setText('oSub',`${opt.name} • ${hst}HST • ${P.farm.kec||'—'}`);setText('oDesc',opt.desc);
+  setText('oChoices',opt.ch.map((c,i)=>`<button class="oc" onclick="handleOPT('${opt.id}',${i})"><span class="oc-n">${c.n}</span><span class="oc-m">${c.c?rpFmt(c.c):'Gratis'}</span><span class="oc-e" style="color:${c.p>10?'#fca5a5':c.p>0?'#fbbf24':'#86efac'}">${c.el}</span></button>`).join(''));
+  show('sOpt');
+}
+function handleOPT(optId,idx){
+  const opt=OPTS.find(o=>o.id===optId),c=opt.ch[idx];
+  G.totalCost+=c.c;const pts=-c.p+Math.round(c.e*18);addScore(pts,`${opt.ico} ${opt.name}: ${c.n}`);
+  if(c.e>=0.8){if(optId==='wbc')G.beatWBC=true;if(optId==='blast')G.beatBlast=true;}
+  G.optActive=c.e<.5;currentOPT=null;show('sGame');
+  toast(c.p===0?`✅ OPT dikendalikan +${pts}`:`⚠️ Kurang optimal ${pts>0?'+':''}${pts}`);advDay(1);
+}
+
+async function showResult(){
+  const rev=G.yieldKg*5200,profit=rev-G.totalCost,rc=G.totalCost>0?rev/G.totalCost:0;
+  const fin=G.score+Math.round(rc*14)+Math.round(G.yieldKg/100);
+  let grade,gC,title,sub;
+  if(fin>=230){grade='S';gC='#e8a020';title='Petani Jagoan Sejati!';sub='Capaian luar biasa!'}
+  else if(fin>=165){grade='A';gC='#2fa854';title='Petani Andalan!';sub='Musim sangat berhasil.'}
+  else if(fin>=100){grade='B';gC='#2a78d6';title='Petani Terampil';sub='Ada ruang perbaikan.'}
+  else{grade='C';gC='#d63e3e';title='Perlu banyak belajar';sub='Evaluasi keputusan.'}
+
+  if(rc>=2.0)updateQuest('beat_rc');
+  if(G.genSkipCount<=3){const q=P.quests.find(x=>x.type==='no_skip_gen');if(q&&!q.done){q.progress=1;q.done=true;P.questsDone.push({...q});addScore(q.reward,`⚔️ Quest: ${q.name}`);}}
+
+  const record={
+    musimLabel:G.musimLabel,season:G.season,startMonth:G.startMonth,
+    variety:G.variety?.name,kec:P.farm.kec,kab:P.farm.kab,luas:P.farm.luas,
+    score:fin,grade,yieldKg:G.yieldKg,rc:parseFloat(rc.toFixed(2)),
+    profit:Math.round(profit),totalCost:G.totalCost,
+    noOPT:G.noOPT,usedTraktor:G.usedTraktor,
+    fertAllOK:G.fertOK.every(Boolean),drainAndTime:G.drainAndTime,
+    beatWBC:G.beatWBC,beatBlast:G.beatBlast,
+    date:new Date().toLocaleDateString('id-ID'),
+  };
+  P.seasons.push(record);
+  checkAchievements();
+  await saveP();
+
+  setText('resBody',`
+    <div style="font-size:10px;color:var(--muted);letter-spacing:.8px;margin-top:10px">Hasil panen • ${P.farm.luas}Ha • ${G.musimLabel}</div>
+    <div class="grade-ring" style="border-color:${gC};color:${gC}">${grade}</div>
+    <div class="r-title">${title}</div>
+    <div class="r-sub">${sub}</div>
+    <div class="rg">
+      <div class="rs"><span class="rsv" style="color:#e8a020">${fin}</span><span class="rsl">Skor</span></div>
+      <div class="rs"><span class="rsv" style="color:var(--green)">${(G.yieldKg/1000).toFixed(2)}t</span><span class="rsl">Panen</span></div>
+      <div class="rs"><span class="rsv" style="color:#80cbc4">${rc.toFixed(2)}</span><span class="rsl">R/C</span></div>
+      <div class="rs"><span class="rsv" style="color:${profit>=0?'var(--green)':'#d63e3e'}">${rpFmt(Math.abs(profit))}</span><span class="rsl">${profit>=0?'Untung':'Rugi'}</span></div>
+    </div>
+    ${P.achievements.length?`<div style="width:100%;max-width:300px;background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:9px;padding:10px;margin-bottom:9px;text-align:left">
+      <div style="font-size:10px;font-weight:700;color:#c4b5fd;letter-spacing:.8px;margin-bottom:6px">🏆 BADGE DIMILIKI</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${P.achievements.slice(-8).map(id=>{const a=ACHIEVEMENTS.find(x=>x.id===id);return a?`<span title="${a.desc}" style="font-size:18px">${a.ico}</span>`:''}).join('')}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:5px">${P.achievements.length} dari ${ACHIEVEMENTS.length} badge dikumpulkan</div>
+    </div>`:''}
+    <div class="log"><div class="log-t">Riwayat keputusan</div>
+      ${G.decisions.map(d=>`<div class="log-r"><span style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.label}</span><span class="${d.pts>=0?'lp':'ln'}">${d.pts>=0?'+':''}${d.pts}</span></div>`).join('')}
+      <div class="log-r" style="font-weight:600;border-top:1px solid rgba(255,255,255,.07);padding-top:5px"><span>Total skor</span><span class="lp">${fin}</span></div>
+    </div>
+    <button class="btn btn-prime" style="width:100%;max-width:300px;margin-bottom:6px" onclick="goHub()">📊 Hub & Badge →</button>
+    <button class="btn btn-ghost" style="width:100%;max-width:300px" onclick="beginGame()">🌱 Musim berikutnya</button>
+  `);
+  show('sRes');
+}
+function goHub(){renderHub();show('sHub');}
+
+// PWA installed event
+window.addEventListener('appinstalled',()=>{P.pwaInstalled=true;checkAchievements();saveP();});
+
+window.addEventListener('DOMContentLoaded',()=>setTimeout(init,350));
+</script>
+</body>
+</html>

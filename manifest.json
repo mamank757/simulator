@@ -1,0 +1,42 @@
+{
+  "name": "Petani Jagoan — Simulator Usahatani Padi",
+  "short_name": "Petani Jagoan",
+  "description": "Game manajemen sawah berbasis data cuaca nyata, E-RDKK per kecamatan, quest, achievement, dan multi-musim. Untuk petani & PPL Sulawesi Selatan.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07101a",
+  "theme_color": "#07101a",
+  "lang": "id",
+  "scope": "./",
+  "categories": ["agriculture", "education", "games"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%2307101a'/><text y='140' x='16' font-size='140'>🌾</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%2307101a'/><text y='380' x='30' font-size='380'>🌾</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Mulai Bertani",
+      "short_name": "Bertani",
+      "description": "Langsung ke layar game",
+      "url": "./index.html#game"
+    },
+    {
+      "name": "Lihat Achievement",
+      "short_name": "Badge",
+      "description": "Cek badge dan quest",
+      "url": "./index.html#ach"
+    }
+  ]
+}
